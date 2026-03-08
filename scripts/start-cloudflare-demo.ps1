@@ -1,3 +1,7 @@
+param(
+  [switch]$SkipPreflight
+)
+
 $ErrorActionPreference = "Continue"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -18,6 +22,21 @@ function Log([string]$msg) {
 try {
   Log "Repo root: $repoRoot"
   Log "Starting docker compose stack with Cloudflare Quick Tunnel (project=kecyai)..."
+
+  if (-not $SkipPreflight) {
+    $preflightScript = Join-Path $scriptDir "preflight.ps1"
+    if (Test-Path $preflightScript) {
+      Log "Running preflight checks..."
+      & $preflightScript
+      if ($LASTEXITCODE -ne 0) {
+        throw "Preflight failed. See preflight log under scripts/_logs."
+      }
+    } else {
+      Log "WARN: preflight script not found. Continuing without preflight."
+    }
+  } else {
+    Log "Skipping preflight checks (--SkipPreflight)."
+  }
 
   $env:COMPOSE_BAKE = "0"
   $composeBase = "infra/compose/docker-compose.yml"
